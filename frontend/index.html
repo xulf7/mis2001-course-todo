@@ -18,8 +18,11 @@
     </header>
     <section class="board" aria-label="待办清单">
       <div class="board-heading">
-        <h2>待办清单</h2>
-        <p id="summary" aria-live="polite"></p>
+        <div>
+          <h2>待办清单</h2>
+          <p id="summary" aria-live="polite"></p>
+        </div>
+        <button type="button" class="subtle" id="restore-tasks" disabled>恢复到本次打开时</button>
       </div>
       <p class="error" id="page-error" role="alert" hidden></p>
       <p class="empty" id="empty-state" hidden>清单暂时为空。</p>

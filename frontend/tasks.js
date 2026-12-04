@@ -10,14 +10,17 @@ const form = document.querySelector("#task-form");
 const formError = document.querySelector("#form-error");
 const submitButton = form.querySelector("button[type=submit]");
 const addButton = document.querySelector("#add-task");
+const restoreButton = document.querySelector("#restore-tasks");
 const cancelButton = document.querySelector("#cancel-edit");
 
 let tasks = [];
+let openingSnapshot = null;
 let editingId = null;
 let saving = false;
 
 async function api(path, method = "GET", data) {
   const options = { method };
+  if (method === "GET") options.cache = "no-store";
   if (data !== undefined) {
     options.headers = { "Content-Type": "application/json" };
     options.body = JSON.stringify(data);
@@ -82,9 +85,25 @@ function taskPath(id) {
 
 function setListBusy(disabled) {
   addButton.disabled = disabled;
+  restoreButton.disabled = disabled || openingSnapshot === null;
   list.querySelectorAll("button, input").forEach((control) => {
     control.disabled = disabled;
   });
+}
+
+async function restoreTasks() {
+  if (!window.confirm("确定恢复到本次打开时的清单？本次打开后保存的修改将被撤销。")) return;
+  showError(pageError);
+  setListBusy(true);
+  try {
+    tasks = await api("/api/tasks/snapshot", "PUT", openingSnapshot);
+    render();
+  } catch (error) {
+    showError(pageError, error);
+  } finally {
+    setListBusy(false);
+    restoreButton.focus();
+  }
 }
 
 async function toggleCompleted(task, row, checkbox) {
@@ -167,16 +186,18 @@ form.addEventListener("submit", async (event) => {
 });
 
 addButton.addEventListener("click", () => openEditor());
+restoreButton.addEventListener("click", restoreTasks);
 cancelButton.addEventListener("click", () => editor.close());
 editor.addEventListener("cancel", (event) => {
   if (saving) event.preventDefault();
 });
 
-addButton.disabled = true;
+setListBusy(true);
 api("/api/tasks")
   .then((result) => {
+    openingSnapshot = result.map((task) => ({ ...task }));
     tasks = result;
     render();
-    addButton.disabled = false;
+    setListBusy(false);
   })
   .catch((error) => showError(pageError, error));
