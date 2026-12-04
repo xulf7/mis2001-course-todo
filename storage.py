@@ -59,3 +59,58 @@ def initialize_database():
 
         # Store the initialization marker separately from the list contents.
         database.execute("PRAGMA user_version = 1")
+
+
+def task_dict(row):
+    if row is None:
+        return None
+    task = dict(row)
+    task["tentative"] = bool(task["tentative"])
+    task["completed"] = bool(task["completed"])
+    return task
+
+
+def list_tasks():
+    rows = get_db().execute("""
+        SELECT * FROM tasks ORDER BY due_date, due_time, id
+    """)
+    return [task_dict(row) for row in rows]
+
+
+def add_task(fields):
+    database = get_db()
+    with database:
+        row = database.execute("""
+            INSERT INTO tasks (course, title, due_date, due_time, end_time, tentative)
+            VALUES (:course, :title, :due_date, :due_time, :end_time, :tentative)
+            RETURNING *
+        """, fields).fetchone()
+    return task_dict(row)
+
+
+def update_task(task_id, fields):
+    database = get_db()
+    with database:
+        row = database.execute("""
+            UPDATE tasks
+            SET course = :course, title = :title, due_date = :due_date,
+                due_time = :due_time, end_time = :end_time, tentative = :tentative
+            WHERE id = :id
+            RETURNING *
+        """, {**fields, "id": task_id}).fetchone()
+    return task_dict(row)
+
+
+def set_completed(task_id, completed):
+    database = get_db()
+    with database:
+        row = database.execute("""
+            UPDATE tasks SET completed = ? WHERE id = ? RETURNING *
+        """, (completed, task_id)).fetchone()
+    return task_dict(row)
+
+
+def delete_task(task_id):
+    database = get_db()
+    with database:
+        return database.execute("DELETE FROM tasks WHERE id = ?", (task_id,)).rowcount > 0
