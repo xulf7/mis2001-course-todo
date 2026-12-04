@@ -1,0 +1,118 @@
+import os
+from datetime import date, time
+from pathlib import Path
+
+from flask import Flask, jsonify, request
+
+import storage
+
+
+def create_app(test_config=None):
+    app = Flask(__name__, static_folder="frontend", static_url_path="/static")
+    default_database = Path(app.instance_path) / "course-todo.sqlite3"
+    app.config["DATABASE"] = os.environ.get("COURSE_TODO_DATABASE") or default_database
+    if test_config is not None:
+        app.config.update(test_config)
+
+    app.teardown_appcontext(storage.close_db)
+    with app.app_context():
+        storage.initialize_database()
+
+    @app.get("/")
+    def index():
+        return app.send_static_file("index.html")
+
+    @app.get("/api/tasks")
+    def list_tasks():
+        return jsonify(storage.list_tasks())
+
+    @app.post("/api/tasks")
+    def add_task():
+        try:
+            fields = read_task_fields()
+        except ValueError as error:
+            return {"error": str(error)}, 400
+        return storage.add_task(fields), 201
+
+    @app.put("/api/tasks/<int:task_id>")
+    def edit_task(task_id):
+        try:
+            fields = read_task_fields()
+        except ValueError as error:
+            return {"error": str(error)}, 400
+        return task_response(storage.update_task(task_id, fields))
+
+    @app.patch("/api/tasks/<int:task_id>")
+    def change_completed(task_id):
+        data = request.get_json(silent=True)
+        if not isinstance(data, dict) or not isinstance(data.get("completed"), bool):
+            return {"error": "请选择有效的完成状态。"}, 400
+        return task_response(storage.set_completed(task_id, data["completed"]))
+
+    @app.delete("/api/tasks/<int:task_id>")
+    def delete_task(task_id):
+        if not storage.delete_task(task_id):
+            return {"error": "待办不存在。"}, 404
+        return "", 204
+
+    return app
+
+
+def task_response(task):
+    if task is None:
+        return {"error": "待办不存在。"}, 404
+    return task
+
+
+def read_task_fields():
+    data = request.get_json(silent=True)
+    if not isinstance(data, dict):
+        raise ValueError("请输入有效的待办信息。")
+
+    course = required_text(data, "course", "课程", 24)
+    title = required_text(data, "title", "事项", 120)
+    try:
+        raw_date = data.get("due_date")
+        due_date = date.fromisoformat(raw_date).isoformat()
+        if due_date != raw_date:
+            raise ValueError
+    except (ValueError, TypeError):
+        raise ValueError("请选择有效的日期。") from None
+
+    due_time = optional_time(data.get("due_time"))
+    end_time = optional_time(data.get("end_time"))
+    if end_time and (not due_time or end_time <= due_time):
+        raise ValueError("结束时间须晚于开始时间。")
+
+    tentative = data.get("tentative", False)
+    if not isinstance(tentative, bool):
+        raise ValueError("请选择有效的暂定状态。")
+    return {
+        "course": course,
+        "title": title,
+        "due_date": due_date,
+        "due_time": due_time,
+        "end_time": end_time,
+        "tentative": tentative,
+    }
+
+
+def required_text(data, field, label, max_length):
+    value = data.get(field)
+    if isinstance(value, str):
+        value = value.strip()
+        if 0 < len(value) <= max_length:
+            return value
+    raise ValueError(f"{label}须填写 1–{max_length} 个字符。")
+
+
+def optional_time(value):
+    if value is None or value == "":
+        return None
+    try:
+        normalized = time.fromisoformat(value).isoformat(timespec="minutes")
+        if normalized == value:
+            return normalized
+    except (ValueError, TypeError):
+        pass
+    raise ValueError("时间须使用 24 小时制 HH:MM 格式。")
