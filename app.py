@@ -18,6 +18,10 @@ def create_app(test_config=None):
     with app.app_context():
         storage.initialize_database()
 
+    @app.get("/")
+    def index():
+        return app.send_static_file("index.html")
+
     @app.get("/api/tasks")
     def list_tasks():
         return jsonify(storage.list_tasks())
