@@ -5,6 +5,10 @@ from pathlib import Path
 from flask import current_app, g
 
 
+class SnapshotIdOutOfRange(ValueError):
+    """A snapshot contains an ID beyond the task allocation history."""
+
+
 def get_db():
     if "db" not in g:
         g.db = sqlite3.connect(current_app.config["DATABASE"])
@@ -75,6 +79,23 @@ def list_tasks():
         SELECT * FROM tasks ORDER BY due_date, due_time, id
     """)
     return [task_dict(row) for row in rows]
+
+
+def restore_tasks(snapshot):
+    database = get_db()
+    with database:
+        database.execute("BEGIN IMMEDIATE")
+        sequence = database.execute("SELECT seq FROM sqlite_sequence WHERE name = 'tasks'").fetchone()
+        highest_id = sequence["seq"] if sequence is not None else 0
+        if any(task["id"] > highest_id for task in snapshot):
+            raise SnapshotIdOutOfRange
+
+        database.execute("DELETE FROM tasks")
+        database.executemany("""
+            INSERT INTO tasks (id, course, title, due_date, due_time, end_time, tentative, completed)
+            VALUES (:id, :course, :title, :due_date, :due_time, :end_time, :tentative, :completed)
+        """, snapshot)
+        return list_tasks()
 
 
 def add_task(fields):

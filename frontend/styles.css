@@ -69,7 +69,7 @@ h1 { font-size: clamp(1.7rem, 5vw, 2.5rem); }
 
 .board-heading { padding: 1rem 1.25rem; }
 .board-heading h2 { font-size: 1.1rem; }
-#summary { color: #4b6058; font-size: .88rem; }
+#summary { margin-top: .3rem; color: #4b6058; font-size: .88rem; }
 .tasks { padding: 0; margin: 0; list-style: none; }
 
 .task {
