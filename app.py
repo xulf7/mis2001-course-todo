@@ -1,5 +1,4 @@
 import os
-import sqlite3
 from datetime import date, time
 from pathlib import Path
 
@@ -53,7 +52,7 @@ def create_app(test_config=None):
             restored = storage.restore_tasks(snapshot)
         except storage.SnapshotIdOutOfRange:
             return {"error": "快照中的待办编号超过已分配编号的历史上限。"}, 400
-        except sqlite3.Error:
+        except storage.database_error():
             app.logger.exception("Could not restore the task snapshot")
             return {"error": "恢复清单失败，请重试。"}, 500
         return jsonify(restored)
