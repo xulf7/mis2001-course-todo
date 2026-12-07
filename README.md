@@ -1,7 +1,33 @@
 # Course Todo
 A simple course task tracker for MIS2001 Individual Assignment 3.
 
-## Run locally
+## Run with Docker Compose
+
+Start Docker Desktop with the Linux engine, then run these commands from the cloned repository.
+
+```sh
+docker compose up -d --build --wait
+docker compose ps
+```
+
+Open <http://127.0.0.1:8080>. Compose starts three services on its private network.
+
+- `frontend` serves the page, CSS and JavaScript with Nginx. It forwards `/api/` to `backend:8000` with the original path, so the browser uses one address.
+- `backend` runs the Flask API. It starts after the database health check passes and connects to `db:5432` using the `COURSE_TODO_DATABASE` URL supplied by Compose.
+- `db` runs PostgreSQL 17 and stores its data in the named `todo-data` volume. The backend loads `seed_tasks.csv` when it creates the tasks table.
+
+Only Nginx publishes a host port, bound to `127.0.0.1`. If port `8080` is in use, choose another port with `COURSE_TODO_PORT`. In PowerShell, run the following and open <http://127.0.0.1:8081>.
+
+```powershell
+$env:COURSE_TODO_PORT = '8081'
+docker compose up -d --build --wait
+```
+
+In Bash or Zsh, run `COURSE_TODO_PORT=8081 docker compose up -d --build --wait`.
+
+Run `docker compose down` to stop and remove the containers. The named volume survives, so the next `docker compose up -d --wait` keeps saved changes and empty lists. `docker compose down -v` also deletes the PostgreSQL data. The Compose database starts with its own seed data and uses a separate volume from the SQLite file below.
+
+## Run locally with SQLite
 
 From the repository root, with Python 3.11 or newer:
 

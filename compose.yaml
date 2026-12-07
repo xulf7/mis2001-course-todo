@@ -1,0 +1,38 @@
+services:
+  frontend:
+    build: ./frontend
+    ports:
+      - "127.0.0.1:${COURSE_TODO_PORT:-8080}:80"
+    depends_on:
+      backend:
+        condition: service_healthy
+
+  backend:
+    build: .
+    environment:
+      COURSE_TODO_DATABASE: postgresql://course_todo:course_todo@db:5432/course_todo
+    depends_on:
+      db:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "python", "-c", "from urllib.request import urlopen; urlopen('http://127.0.0.1:8000/api/tasks', timeout=2).close()"]
+      interval: 3s
+      timeout: 3s
+      retries: 15
+
+  db:
+    image: postgres:17
+    environment:
+      POSTGRES_USER: course_todo
+      POSTGRES_PASSWORD: course_todo
+      POSTGRES_DB: course_todo
+    volumes:
+      - todo-data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", 'pg_isready -h 127.0.0.1 -U "$$POSTGRES_USER" -d "$$POSTGRES_DB"']
+      interval: 3s
+      timeout: 3s
+      retries: 15
+
+volumes:
+  todo-data:
