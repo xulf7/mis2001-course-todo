@@ -27,6 +27,12 @@ In Bash or Zsh, run `COURSE_TODO_PORT=8081 docker compose up -d --build --wait`.
 
 Run `docker compose down` to stop and remove the containers. The named volume survives, so the next `docker compose up -d --wait` keeps saved changes and empty lists. `docker compose down -v` also deletes the PostgreSQL data. The Compose database starts with its own seed data and uses a separate volume from the SQLite file below.
 
+## GitHub Actions
+
+The [CI/CD workflow](.github/workflows/ci-cd.yml) runs on pull requests targeting `main` and pushes to `main`, including merges. It runs the SQLite tests, builds and starts the three Compose services, then checks the home page and creates and reads back a task through Nginx. It prints Compose logs on failure and removes the run's containers and test volume after the Compose step.
+
+For a local check, start Compose with a fresh project name (`-p`) and a free `COURSE_TODO_PORT`. Run `python scripts/compose_smoke.py http://127.0.0.1:<port>` with that port, then use `docker compose -p <project> down --volumes` to remove the test instance.
+
 ## Run locally with SQLite
 
 From the repository root, with Python 3.11 or newer:
